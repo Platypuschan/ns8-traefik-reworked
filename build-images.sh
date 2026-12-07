@@ -11,7 +11,7 @@ buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui /ui
 # Traefik runtime: tag and OCI index digest (all supported platforms) are kept
 # in sync by Renovate. The module label references the digest only.
-TRAEFIK_IMAGE="docker.io/traefik:v3.7.19@sha256:aa942a00bce033c909bf1f7e861d93761be4b31a035f10d2410d33e38a8f41cf"
+TRAEFIK_IMAGE="docker.io/traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17"
 buildah config --entrypoint=/ \
     --label="org.nethserver.images=${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}" \
     --label="org.nethserver.flags=core_module" \

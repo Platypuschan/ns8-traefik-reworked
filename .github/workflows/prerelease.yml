@@ -91,10 +91,10 @@ jobs:
       # advertises missing BaseOS metadata; no installed module OS changes.
       image_url: ${{ !matrix.bootstrap && needs.build.outputs.image || '' }}
       setup_cluster: ${{ !matrix.bootstrap }}
-      coremodules: ${{ matrix.bootstrap && format('ghcr.io/nethserver/core:3.23.2 {0}', needs.build.outputs.image) || '' }}
+      coremodules: ${{ matrix.bootstrap && format('ghcr.io/nethserver/core:3.26.2 {0}', needs.build.outputs.image) || '' }}
       repo_ref: ${{ github.event.pull_request.head.sha || github.sha }}
       version_tag: ${{ needs.build.outputs.candidate }}
-      install_args: ghcr.io/nethserver/core:3.23.2
+      install_args: ghcr.io/nethserver/core:3.26.2
       script: ${{ matrix.bootstrap && 'tests/bootstrap-rocky.sh' || '' }}
       args: ${{ matrix.bootstrap && needs.build.outputs.image || '-v SCENARIO:update' }}
   publish:

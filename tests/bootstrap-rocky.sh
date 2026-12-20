@@ -26,7 +26,7 @@ assert s.count(old) == 2
 s = s.replace(old, 'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9')
 p.write_text(s)
 PY
-bash install.sh ghcr.io/nethserver/core:3.23.2
+bash install.sh ghcr.io/nethserver/core:3.26.2
 GUEST
 ssh ns8 "create-cluster ${leader}:55820 10.5.4.0/24 Nethesis,1234"
 # Use the same shared runner as the normal module job, pinned and verified.

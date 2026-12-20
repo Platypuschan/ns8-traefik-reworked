@@ -96,7 +96,7 @@ jobs:
       version_tag: ${{ needs.build.outputs.candidate }}
       install_args: ghcr.io/nethserver/core:3.26.2
       script: ${{ matrix.bootstrap && 'tests/bootstrap-rocky.sh' || '' }}
-      args: ${{ matrix.bootstrap && needs.build.outputs.image || '-v SCENARIO:update' }}
+      args: ${{ matrix.bootstrap && format('{0} ghcr.io/nethserver/core:3.26.2', needs.build.outputs.image) || '-v SCENARIO:update' }}
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
     needs: [build, qemu]

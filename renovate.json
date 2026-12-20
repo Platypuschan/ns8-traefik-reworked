@@ -22,6 +22,19 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "Core release the QEMU CI installs (prerelease.yml; bootstrap-rocky.sh gets it as argument because Renovate ignores tests/**). A stale pin breaks cluster/add-module as soon as catalog apps require a newer core",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/prerelease\\.yml$/"
+      ],
+      "matchStrings": [
+        "ghcr\\.io/nethserver/core:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "ghcr.io/nethserver/core",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "description": "Traefik runtime image (tag and multi-arch index digest) pinned in build-images.sh",
       "managerFilePatterns": [
         "/^build-images\\.sh$/"
@@ -35,6 +48,16 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "CI-only core pin: one PR for all occurrences, never a module release (no VERSION bump), merged manually after the QEMU run is green",
+      "matchDepNames": [
+        "ghcr.io/nethserver/core"
+      ],
+      "groupName": "NS8 core (CI)",
+      "commitMessageTopic": "NS8 core in QEMU CI",
+      "minimumReleaseAge": null,
+      "automerge": false
+    },
     {
       "description": "Traefik runtime is part of the module: every update raises the module VERSION (plain SemVer patch, so the NS8 catalog keeps treating it as stable); patch updates wait 7 days, security alerts bypass the wait",
       "matchDepNames": [

@@ -38,20 +38,9 @@ def run_set_route(request, existing=None, other_configs=None):
         return proc.returncode, proc.stdout, proc.stderr, config
 
 
-class ClientCertificateTests(unittest.TestCase):
+class RemovedClientCertificateTests(unittest.TestCase):
+    """The client_certificates option was removed again: routes never carry TLS client options."""
     base = {'instance': 'app1', 'url': 'http://127.0.0.1:2000', 'host': 'app.example.org', 'http2https': True}
-
-    def test_client_certificate_middlewares_run_first(self):
-        request = dict(self.base, client_certificates=True, ip_allowlist=['10.0.0.0/8'],
-                       forward_auth={'address': 'http://127.0.0.1:9000/auth'})
-        code, _, err, config = run_set_route(request)
-        self.assertEqual(code, 0, err)
-        router = config['http']['routers']['app1-https']
-        self.assertEqual(router['tls']['options'], 'ns8-client-certificates@file')
-        self.assertEqual(router['middlewares'][:2], ['app1-client-cert-clear', 'app1-client-cert-pass'])
-        self.assertLess(router['middlewares'].index('app1-client-cert-pass'), router['middlewares'].index('app1-auth'))
-        self.assertIn('ns8-client-certificates', config['tls']['options'])
-        self.assertEqual(config['tls']['options']['ns8-client-certificates']['clientAuth']['clientAuthType'], 'RequestClientCert')
 
     def test_plain_route_has_no_client_certificate_configuration(self):
         code, _, err, config = run_set_route(self.base)
@@ -59,27 +48,12 @@ class ClientCertificateTests(unittest.TestCase):
         self.assertNotIn('options', config['http']['routers']['app1-https']['tls'])
         self.assertNotIn('tls', config)
 
-    def test_requires_host_and_https_redirection_with_structured_error(self):
-        for request in (dict(self.base, client_certificates=True, http2https=False),
-                        {'instance': 'app1', 'url': 'http://127.0.0.1:2000', 'path': '/x', 'client_certificates': True}):
-            code, out, _, config = run_set_route(request)
-            self.assertEqual(code, 4)
-            self.assertEqual(json.loads(out)[0]['error'], 'client_certificates_requires_host_and_http2https')
-            self.assertIsNone(config, 'a rejected request must not write a configuration')
-
-    def test_existing_setting_survives_update_without_the_field(self):
-        existing = dict(self.base, client_certificates=True)
-        code, _, err, config = run_set_route({'instance': 'app1', 'url': 'http://127.0.0.1:2001'}, existing=existing)
-        self.assertEqual(code, 0, err)
-        self.assertEqual(config['http']['routers']['app1-https']['tls']['options'], 'ns8-client-certificates@file')
-
-    def test_conflicting_route_of_same_host_is_reported(self):
-        other = {'http': {'routers': {'app0-https': {'rule': 'Host(`app.example.org`) && PathPrefix(`/a`)', 'tls': {}}}}}
-        code, _, err, _ = run_set_route(dict(self.base, client_certificates=True), other_configs={'app0.yml': other})
-        self.assertEqual(code, 0, err)
-        self.assertIn('app0-https', err)
-        code, _, err, _ = run_set_route(self.base, other_configs={'app0.yml': other})
-        self.assertNotIn('WARNING', err)
+    def test_route_api_no_longer_knows_the_option(self):
+        for name in ('imageroot/actions/set-route/validate-input.json', 'imageroot/actions/get-route/validate-output.json',
+                     'imageroot/actions/set-route/20writeconfig', 'imageroot/actions/set-route/29waitsync',
+                     'imageroot/pypkg/get_route.py', 'README.md'):
+            self.assertNotIn('client_certificates', (ROOT / name).read_text(), name)
+        self.assertFalse((ROOT / 'tests/15_client_certificates.robot').exists())
 
 
 if __name__ == '__main__':

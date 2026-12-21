@@ -1,3 +1,9 @@
+Stabile Version 4.2.10 des angepassten Traefik-Moduls für NethServer 8, im Katalog `platypuschan` gelistet. Update von 4.2.9.
+
+- **`client_certificates` entfällt:** Die Route-Option für TLS-Client-Zertifikate (set-route/get-route, TLS-Option `ns8-client-certificates`, Wartepause in `29waitsync`) wird entfernt, weil `idp-reworked` die Zertifikatsanmeldung nicht mehr anbietet. Die Route-API entspricht damit wieder Upstream. Bereits geschriebene Routen werden vom Update nicht verändert; `idp-reworked` ab 0.1.4-rc.10 entfernt seine Zertifikats-Einstellungen selbst. Reihenfolge: zuerst idp-reworked, danach dieses Modul.
+
+Geprüft: Python-Tests (`tests/test_set_route.py`: Route ohne Zertifikatsoptionen, Option in der API nicht mehr vorhanden).
+
 Stabile Version 4.2.9 des angepassten Traefik-Moduls für NethServer 8, im Katalog `platypuschan` gelistet. Update von 4.2.8.
 
 - **Traefik 3.8.1:** Die gebündelte Traefik-Runtime wechselt von 3.7.19 auf 3.8.1 (Image mit Multi-Arch-Digest gepinnt). Die Modulkonfiguration ändert sich nicht; beim Update wird Traefik neu gestartet (kurze Unterbrechung der Routen).

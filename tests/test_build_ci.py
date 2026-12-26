@@ -119,6 +119,15 @@ class BuildSafetyTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/prerelease.yml').read_text()
         self.assertIn('RUNTIME_IMAGE="$runtime" REPOBASE="$base" bash build-images.sh', workflow)
 
+    def test_runtime_image_name_matches_the_service_variable(self):
+        # NS8 derives the environment variable from the last path segment of the image:
+        # traefik.service uses ${TRAEFIK_IMAGE}, so the runtime repository must end in /traefik.
+        workflow = (ROOT / '.github/workflows/prerelease.yml').read_text()
+        self.assertIn('runtime_tag="$base/traefik-reworked-runtime/traefik:$tag"', workflow)
+        self.assertIn('runtime="$base/traefik-reworked-runtime/traefik@$runtime_digest"', workflow)
+        service = (ROOT / 'imageroot/systemd/user/traefik.service').read_text()
+        self.assertIn('${TRAEFIK_IMAGE}', service)
+
     def test_renovate_pin_is_tracked_and_bumps_version(self):
         config = json.loads((ROOT / 'renovate.json').read_text())
         manager = next(m for m in config['customManagers'] if m['depNameTemplate'] == 'docker.io/traefik')

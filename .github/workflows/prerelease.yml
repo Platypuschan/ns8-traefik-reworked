@@ -75,12 +75,12 @@ jobs:
           # Upstream Traefik image plus the current Alpine security updates
           upstream="$(sed -n 's/^TRAEFIK_IMAGE="\(.*\)"$/\1/p' build-images.sh)"
           [[ "$upstream" == docker.io/traefik:*@sha256:* ]] || exit 65
-          runtime_tag="$base/traefik-reworked-runtime:$tag"
+          runtime_tag="$base/traefik-reworked-runtime/traefik:$tag"
           buildah build --build-arg "TRAEFIK_IMAGE=$upstream" -t "$runtime_tag" -f runtime/Containerfile runtime
           buildah push "$runtime_tag" "docker://$runtime_tag"
           runtime_digest="$(skopeo inspect "docker://$runtime_tag" --format '{{.Digest}}')"
           [[ "$runtime_digest" == sha256:* ]] || exit 66
-          runtime="$base/traefik-reworked-runtime@$runtime_digest"
+          runtime="$base/traefik-reworked-runtime/traefik@$runtime_digest"
           RUNTIME_IMAGE="$runtime" REPOBASE="$base" bash build-images.sh
           buildah push "$base/traefik-reworked" "docker://$base/traefik-reworked:$tag"
           # Images for the Trivy scan: the runtime and the candidate.

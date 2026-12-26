@@ -103,12 +103,21 @@ class BuildSafetyTests(unittest.TestCase):
         script = (ROOT / 'build-images.sh').read_text()
         pin = re.search(r'^TRAEFIK_IMAGE="docker\.io/traefik:(v\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})"$', script, re.M)
         self.assertIsNotNone(pin, 'Renovate pin line TRAEFIK_IMAGE is missing or malformed')
-        self.assertIn('--label="org.nethserver.images=${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}"', script)
+        self.assertIn('RUNTIME_IMAGE="${RUNTIME_IMAGE:-${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}}"', script)
+        self.assertIn('--label="org.nethserver.images=${RUNTIME_IMAGE}"', script)
         self.assertNotRegex(script, r'org.nethserver.images=docker.io/traefik:v')
         # The label must expand to the bare digest reference.
         label = subprocess.run(['bash', '-c', 'source <(sed -n "/^TRAEFIK_IMAGE=/p" "$1"); echo "${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}"', '_', str(ROOT / 'build-images.sh')],
                                check=True, capture_output=True, text=True).stdout.strip()
         self.assertEqual(label, 'docker.io/traefik@' + pin.group(2))
+
+    def test_runtime_image_recipe_updates_alpine_without_changing_traefik(self):
+        recipe = (ROOT / 'runtime/Containerfile').read_text()
+        self.assertIn('ARG TRAEFIK_IMAGE', recipe)
+        self.assertIn('FROM ${TRAEFIK_IMAGE}', recipe)
+        self.assertIn('apk upgrade --no-cache', recipe)
+        workflow = (ROOT / '.github/workflows/prerelease.yml').read_text()
+        self.assertIn('RUNTIME_IMAGE="$runtime" REPOBASE="$base" bash build-images.sh', workflow)
 
     def test_renovate_pin_is_tracked_and_bumps_version(self):
         config = json.loads((ROOT / 'renovate.json').read_text())

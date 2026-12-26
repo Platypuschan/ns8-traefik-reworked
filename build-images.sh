@@ -12,8 +12,12 @@ buildah add "${container}" ui /ui
 # Traefik runtime: tag and OCI index digest (all supported platforms) are kept
 # in sync by Renovate. The module label references the digest only.
 TRAEFIK_IMAGE="docker.io/traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09"
+# CI builds runtime/Containerfile (this image plus the Alpine security updates),
+# publishes it and passes its digest reference as RUNTIME_IMAGE. Without it
+# (local builds) the module references the upstream image directly.
+RUNTIME_IMAGE="${RUNTIME_IMAGE:-${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}}"
 buildah config --entrypoint=/ \
-    --label="org.nethserver.images=${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}" \
+    --label="org.nethserver.images=${RUNTIME_IMAGE}" \
     --label="org.nethserver.flags=core_module" \
     --label="org.opencontainers.image.source=https://github.com/Platypuschan/ns8-traefik-reworked" \
     --label="org.nethserver.min-core=3.17.0-0" \

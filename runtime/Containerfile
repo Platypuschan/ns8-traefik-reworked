@@ -1,0 +1,6 @@
+# Traefik runtime with the current Alpine security updates. The upstream image
+# ships busybox/ssl_client builds that are older than the fixed ones; Traefik
+# itself is a static Go binary and is not touched.
+ARG TRAEFIK_IMAGE
+FROM ${TRAEFIK_IMAGE}
+RUN apk upgrade --no-cache

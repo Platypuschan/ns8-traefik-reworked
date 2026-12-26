@@ -1,3 +1,10 @@
+Stabile Version 4.2.12 des angepassten Traefik-Moduls für NethServer 8, im Katalog `platypuschan` gelistet. Update von 4.2.11.
+
+- Die Traefik-Runtime ist jetzt ein eigenes Image (`traefik-reworked-runtime`): das gepinnte Upstream-Image 3.8.3 plus die aktuellen Alpine-Sicherheitsupdates (busybox, ssl_client). Der Traefik-Prozess selbst ist unverändert.
+- Das Image entsteht in der Pipeline bei jedem Kandidaten neu und wird per Digest referenziert.
+
+Geprüft: Python-Tests, Build und QEMU-Update-Test auf Debian 13 und Rocky 9 (Pull Request), Trivy-Analyse des Runtime-Images.
+
 Stabile Version 4.2.11 des angepassten Traefik-Moduls für NethServer 8, im Katalog `platypuschan` gelistet. Update von 4.2.10.
 
 - Traefik-Runtime 3.8.1 → 3.8.3 (Tag und Digest gepinnt).

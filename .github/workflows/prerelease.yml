@@ -51,6 +51,7 @@ jobs:
       image: ${{ steps.images.outputs.image }}
       candidate: ${{ steps.images.outputs.candidate }}
       version: ${{ steps.images.outputs.version }}
+      images: ${{ steps.images.outputs.images }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,7 +71,11 @@ jobs:
           printf '%s' "$GH_TOKEN" | buildah login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           REPOBASE="$base" bash build-images.sh
           buildah push "$base/traefik-reworked" "docker://$base/traefik-reworked:$tag"
-          printf 'image=%s/traefik-reworked:%s\ncandidate=%s\nversion=%s\n' "$base" "$tag" "$tag" "$version" >> "$GITHUB_OUTPUT"
+          # Images for the Trivy scan: the pinned runtime and the candidate.
+          runtime="$(sed -n 's/^TRAEFIK_IMAGE="\(.*\)"$/\1/p' build-images.sh)"
+          [[ "$runtime" == docker.io/traefik:*@sha256:* ]] || exit 65
+          images="$(jq -cn --arg runtime "$runtime" --arg module "$base/traefik-reworked:$tag" '[$runtime, $module]')"
+          printf 'image=%s/traefik-reworked:%s\ncandidate=%s\nversion=%s\nimages=%s\n' "$base" "$tag" "$tag" "$version" "$images" >> "$GITHUB_OUTPUT"
   qemu:
     needs: build
     strategy:
@@ -97,6 +102,19 @@ jobs:
       install_args: ghcr.io/nethserver/core:3.26.2
       script: ${{ matrix.bootstrap && 'tests/bootstrap-rocky.sh' || '' }}
       args: ${{ matrix.bootstrap && format('{0} ghcr.io/nethserver/core:3.26.2', needs.build.outputs.image) || '-v SCENARIO:update' }}
+  # Report vulnerabilities of the module and its runtime under Security > Code
+  # scanning. Not on pull requests (their token cannot upload results).
+  trivy:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: [build, qemu]
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: NethServer/ns8-github-actions/.github/workflows/scan-with-trivy.yml@e35baed847065163e5fcb2fe396c968aa413827b # v1
+    with:
+      images: ${{ needs.build.outputs.images }}
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
     needs: [build, qemu]

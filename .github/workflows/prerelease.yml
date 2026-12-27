@@ -38,7 +38,7 @@ jobs:
           set -Eeuo pipefail
           bash -n build-images.sh
           python3 -m unittest discover -s tests -p 'test_*.py' -v
-          REPOBASE=localhost/traefik-validation bash build-images.sh
+          LOCAL_UPSTREAM_RUNTIME=1 REPOBASE=localhost/traefik-validation bash build-images.sh
           TRAEFIK_IMAGE="$(sed -n 's/^TRAEFIK_IMAGE="\(.*\)"$/\1/p' build-images.sh)"
           buildah build --build-arg "TRAEFIK_IMAGE=$TRAEFIK_IMAGE" -t localhost/traefik-validation/runtime -f runtime/Containerfile runtime
   build:

@@ -125,9 +125,38 @@ jobs:
     uses: NethServer/ns8-github-actions/.github/workflows/scan-with-trivy.yml@e35baed847065163e5fcb2fe396c968aa413827b # v1
     with:
       images: ${{ needs.build.outputs.images }}
+  # Binding promotion gate: Trivy (pinned) scans module and runtime; .github/trivy-policy.json
+  # decides (fixable CRITICAL/HIGH block, exceptions expire). The SARIF job above only reports.
+  scan-policy:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y skopeo
+      - name: Scan the candidate images and apply the policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGES: ${{ needs.build.outputs.images }}
+          TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          set -Eeuo pipefail
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          work="$(mktemp -d)"; chmod 777 "$work"; n=0
+          while read -r image; do
+            n=$((n + 1))
+            skopeo copy "docker://$image" "docker-archive:$work/image-$n.tar:scan:latest"
+            docker run --rm -v "$work:/work" "$TRIVY_IMAGE" image --input "/work/image-$n.tar" --format json --output "/work/report-$n.json" --scanners vuln --quiet
+          done < <(jq -r '.[]' <<<"$IMAGES")
+          [[ "$n" -ge 2 ]] || { echo "expected module and runtime image, got $n" >&2; exit 1; }
+          python3 .github/scripts/scan_policy.py --policy .github/trivy-policy.json "$work"/report-*.json
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
-    needs: [build, qemu]
+    needs: [build, qemu, scan-policy]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -142,24 +171,11 @@ jobs:
           RUNTIME: ${{ needs.build.outputs.runtime }}
           VERSION: ${{ needs.build.outputs.version }}
           STABLE: ${{ inputs.stable }}
+          QEMU_RESULT: ${{ needs.qemu.result }}
+          SCAN_RESULT: ${{ needs.scan-policy.result }}
         run: |
           set -Eeuo pipefail
           printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          # Existing versions are immutable.
-          destination="${IMAGE%:*}:$VERSION"
-          error="$(mktemp)"
-          if skopeo inspect "docker://$destination" >/dev/null 2>"$error"; then
-            echo "Refusing to overwrite $destination" >&2; exit 1
-          fi
-          grep -qiE 'manifest unknown|name unknown' "$error" || { cat "$error" >&2; exit 1; }
-          digest="$(skopeo inspect "docker://$IMAGE" --format '{{.Digest}}')"
-          skopeo copy --preserve-digests "docker://${IMAGE%:*}@$digest" "docker://$destination"
-          # Keep the runtime of this release reachable under a stable tag
-          skopeo copy --preserve-digests "docker://$RUNTIME" "docker://${RUNTIME%@*}:$VERSION"
-          # The NS8 catalog treats a version without suffix as stable and any
-          # suffix as testing: the dispatch flag and the version must agree.
-          if [[ "$STABLE" == true && "$VERSION" == *-* ]]; then echo "Stable release needs a version without suffix: $VERSION" >&2; exit 1; fi
-          if [[ "$STABLE" != true && "$VERSION" != *-* ]]; then echo "Version $VERSION has no suffix and must be released as stable" >&2; exit 1; fi
-          # Only an explicit stable dispatch becomes the latest release.
-          if [[ "$STABLE" == true ]]; then flag=--latest; else flag=--prerelease; fi
-          gh release create "$VERSION" --target "$GITHUB_SHA" "$flag" --title "traefik-reworked $VERSION" --notes-file RELEASE_NOTES.md
+          export SOURCE_MODULE="$IMAGE" DEST_MODULE="${IMAGE%:*}:$VERSION" SOURCE_RUNTIME="$RUNTIME" DEST_RUNTIME="${RUNTIME%@*}:$VERSION"
+          export NOTES_FILE=RELEASE_NOTES.md RELEASE_TITLE="traefik-reworked $VERSION" RELEASE_TARGET="$GITHUB_SHA"
+          .github/scripts/promote-release

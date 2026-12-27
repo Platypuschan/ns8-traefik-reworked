@@ -54,7 +54,8 @@ class BuildSafetyTests(unittest.TestCase):
         for version, ok in (('4.2.6', True), ('4.2.5-reworked.2', True), ('4.2.6-rc.1', False), ('latest', False)):
             self.assertEqual(bool(re.fullmatch(pattern.lstrip('^').rstrip('$'), version)), ok, version)
         self.assertIn('existing versions are immutable', promotion)
-        self.assertIn('grep -qiE', promotion)
+        self.assertIn('registry_says_absent', promotion)
+        self.assertNotIn('not found|', promotion)   # R4.2: a generic 404 / Not Found is no proof of absence
         self.assertIn('skopeo copy "${tls[@]}" --preserve-digests', promotion)
 
     def test_forks_only_run_read_only_local_validation(self):

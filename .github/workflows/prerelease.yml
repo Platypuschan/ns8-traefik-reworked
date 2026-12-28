@@ -122,7 +122,7 @@ jobs:
       actions: read
       packages: read
       security-events: write
-    uses: NethServer/ns8-github-actions/.github/workflows/scan-with-trivy.yml@e35baed847065163e5fcb2fe396c968aa413827b # v1
+    uses: NethServer/ns8-github-actions/.github/workflows/scan-with-trivy.yml@bbe38c70254adbd612a2ab0277c5a620a5db7647 # v1
     with:
       images: ${{ needs.build.outputs.images }}
   # Binding promotion gate: Trivy (pinned) scans module and runtime; .github/trivy-policy.json

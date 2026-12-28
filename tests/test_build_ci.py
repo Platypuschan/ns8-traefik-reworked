@@ -39,13 +39,13 @@ class BuildSafetyTests(unittest.TestCase):
                     result = eval(expression.replace('&&', ' and ').replace('||', ' or '), {'__builtins__': {}})
                     self.assertEqual(result, event == 'workflow_dispatch' and ref == 'refs/heads/main' and publish,
                                      (event, ref, publish))
-        promotion = workflow['jobs']['publish']['steps'][-1]['run']
+        promotion = workflow['jobs']['publish']['steps'][-1]['run'] + (ROOT / '.github/scripts/promote-release').read_text()
         stable_input = triggers['workflow_dispatch']['inputs'].get('stable', {})
         self.assertEqual(stable_input.get('type'), 'boolean')
         self.assertEqual(stable_input.get('default'), 'false')
         self.assertIn('--prerelease', promotion)
         self.assertIn('--latest', promotion)
-        self.assertIn('"$STABLE" == true', promotion)
+        self.assertIn('"$STABLE" == true', promotion)  # the script, run by the workflow
         self.assertIn('needs a version without suffix', promotion)
         self.assertIn('must be released as stable', promotion)
         import re
@@ -53,9 +53,10 @@ class BuildSafetyTests(unittest.TestCase):
         pattern = version_check.replace('\\.', '.').replace('\\', '')
         for version, ok in (('4.2.6', True), ('4.2.5-reworked.2', True), ('4.2.6-rc.1', False), ('latest', False)):
             self.assertEqual(bool(re.fullmatch(pattern.lstrip('^').rstrip('$'), version)), ok, version)
-        self.assertIn('Refusing to overwrite', promotion)
-        self.assertIn('grep -qiE', promotion)
-        self.assertIn('skopeo copy --preserve-digests', promotion)
+        self.assertIn('existing versions are immutable', promotion)
+        self.assertIn('registry_says_absent', promotion)
+        self.assertNotIn('not found|', promotion)   # R4.2: a generic 404 / Not Found is no proof of absence
+        self.assertIn('skopeo copy "${tls[@]}" --preserve-digests', promotion)
 
     def test_forks_only_run_read_only_local_validation(self):
         workflow = yaml.load((ROOT / '.github/workflows/prerelease.yml').read_text(), Loader=yaml.BaseLoader)
@@ -103,7 +104,8 @@ class BuildSafetyTests(unittest.TestCase):
         script = (ROOT / 'build-images.sh').read_text()
         pin = re.search(r'^TRAEFIK_IMAGE="docker\.io/traefik:(v\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})"$', script, re.M)
         self.assertIsNotNone(pin, 'Renovate pin line TRAEFIK_IMAGE is missing or malformed')
-        self.assertIn('RUNTIME_IMAGE="${RUNTIME_IMAGE:-${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}}"', script)
+        self.assertIn('RUNTIME_IMAGE="${TRAEFIK_IMAGE%%:*}@${TRAEFIK_IMAGE##*@}"', script)
+        self.assertIn('LOCAL_UPSTREAM_RUNTIME', script)
         self.assertIn('--label="org.nethserver.images=${RUNTIME_IMAGE}"', script)
         self.assertNotRegex(script, r'org.nethserver.images=docker.io/traefik:v')
         # The label must expand to the bare digest reference.
